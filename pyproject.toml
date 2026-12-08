@@ -1,0 +1,33 @@
+[project]
+name = "bi-semantic-layer"
+version = "0.1.0"
+description = "One governed semantic model (TOML) that generates DAX measures, Power Query M, Tableau calculated fields, a data dictionary and a DuckDB reference implementation that proves the numbers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Rafael Augusto" }]
+dependencies = ["duckdb>=1.0", "tomli>=2; python_version < '3.11'"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+bisl = "bisl.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+ignore = ["ISC004"]

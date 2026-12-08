@@ -1,0 +1,193 @@
+title = "Lumen Books Sales (synthetic)"
+time_dimension = "month"
+
+# ------------------------------------------------------------------ tables (star schema)
+[[table]]
+name = "fact_sales"
+kind = "fact"
+grain = "order_id"
+description = "One row per order line. Statuses: paid, refunded, cancelled."
+columns = [
+  { name = "order_id", type = "int", description = "Unique order line id." },
+  { name = "order_date", type = "date", description = "Day the order was placed." },
+  { name = "product_id", type = "int", description = "Key to dim_product." },
+  { name = "customer_id", type = "int", description = "Key to dim_customer." },
+  { name = "qty", type = "int", description = "Units sold." },
+  { name = "unit_price", type = "float", description = "List price at the time of sale." },
+  { name = "discount", type = "float", description = "Discount rate applied (0 to 1)." },
+  { name = "revenue", type = "float", description = "qty x unit_price x (1 - discount)." },
+  { name = "status", type = "text", description = "paid, refunded or cancelled." },
+]
+
+[[table]]
+name = "dim_date"
+kind = "dim"
+description = "Calendar, one row per day (2023-01-01 to 2024-12-31)."
+columns = [
+  { name = "date", type = "date", description = "Calendar day (join key)." },
+  { name = "year", type = "int", description = "Calendar year." },
+  { name = "quarter", type = "int", description = "Calendar quarter 1-4." },
+  { name = "month_start", type = "date", description = "First day of the month." },
+  { name = "month_name", type = "text", description = "English month name." },
+]
+
+[[table]]
+name = "dim_product"
+kind = "dim"
+description = "Book catalogue."
+columns = [
+  { name = "product_id", type = "int", description = "Product key." },
+  { name = "title", type = "text", description = "Book title." },
+  { name = "category", type = "text", description = "Merchandising category." },
+  { name = "list_price", type = "float", description = "Current list price." },
+]
+
+[[table]]
+name = "dim_customer"
+kind = "dim"
+description = "Customers. Contains no personal data: only country and segment."
+columns = [
+  { name = "customer_id", type = "int", description = "Customer key." },
+  { name = "country", type = "text", description = "ISO country code." },
+  { name = "segment", type = "text", description = "consumer, school or library." },
+]
+
+[[relationship]]
+from = "fact_sales.order_date"
+to = "dim_date.date"
+
+[[relationship]]
+from = "fact_sales.product_id"
+to = "dim_product.product_id"
+
+[[relationship]]
+from = "fact_sales.customer_id"
+to = "dim_customer.customer_id"
+
+# ------------------------------------------------------------------ dimensions users can slice by
+[[dimension]]
+name = "month"
+label = "Month"
+column = "dim_date.month_start"
+
+[[dimension]]
+name = "year"
+label = "Year"
+column = "dim_date.year"
+
+[[dimension]]
+name = "category"
+label = "Category"
+column = "dim_product.category"
+
+[[dimension]]
+name = "country"
+label = "Country"
+column = "dim_customer.country"
+
+[[dimension]]
+name = "segment"
+label = "Segment"
+column = "dim_customer.segment"
+
+# ------------------------------------------------------------------ measures (defined once, used everywhere)
+[[measure]]
+name = "net_revenue"
+label = "Net Revenue"
+description = "Revenue of paid orders. Refunded and cancelled orders are excluded."
+format = "currency"
+kind = "sum"
+column = "revenue"
+filter_column = "status"
+filter_values = ["paid"]
+
+[[measure]]
+name = "gross_revenue"
+label = "Gross Revenue"
+description = "Revenue of paid and refunded orders (what was charged before refunds)."
+format = "currency"
+kind = "sum"
+column = "revenue"
+filter_column = "status"
+filter_values = ["paid", "refunded"]
+
+[[measure]]
+name = "refund_amount"
+label = "Refund Amount"
+description = "Revenue of refunded orders."
+format = "currency"
+kind = "sum"
+column = "revenue"
+filter_column = "status"
+filter_values = ["refunded"]
+
+[[measure]]
+name = "orders"
+label = "Orders"
+description = "Number of paid order lines."
+format = "integer"
+kind = "count_rows"
+filter_column = "status"
+filter_values = ["paid"]
+
+[[measure]]
+name = "customers"
+label = "Active Customers"
+description = "Distinct customers with at least one paid order."
+format = "integer"
+kind = "distinct_count"
+column = "customer_id"
+filter_column = "status"
+filter_values = ["paid"]
+
+[[measure]]
+name = "units"
+label = "Units Sold"
+description = "Units on paid orders."
+format = "integer"
+kind = "sum"
+column = "qty"
+filter_column = "status"
+filter_values = ["paid"]
+
+[[measure]]
+name = "aov"
+label = "Average Order Value"
+description = "Net Revenue divided by Orders."
+format = "currency"
+kind = "ratio"
+numerator = "net_revenue"
+denominator = "orders"
+
+[[measure]]
+name = "refund_rate"
+label = "Refund Rate"
+description = "Refund Amount divided by Gross Revenue."
+format = "percent"
+kind = "ratio"
+numerator = "refund_amount"
+denominator = "gross_revenue"
+
+[[measure]]
+name = "net_revenue_ytd"
+label = "Net Revenue YTD"
+description = "Net Revenue accumulated from 1 January to the end of the current month."
+format = "currency"
+kind = "ytd"
+base = "net_revenue"
+
+[[measure]]
+name = "net_revenue_py"
+label = "Net Revenue PY"
+description = "Net Revenue in the same period of the previous year."
+format = "currency"
+kind = "prior_year"
+base = "net_revenue"
+
+[[measure]]
+name = "net_revenue_yoy"
+label = "Net Revenue YoY %"
+description = "Change of Net Revenue versus the same period of the previous year."
+format = "percent"
+kind = "yoy_pct"
+base = "net_revenue"
